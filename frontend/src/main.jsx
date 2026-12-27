@@ -11,6 +11,9 @@ import '@/index.css';
 // Markdown and formula rendering are most of the code, and only this page needs them.
 const Course = lazy(() => import('@/pages/Course'));
 
+// A tab that was open during a deploy asks for files that no longer exist. Reloading gets the new ones.
+window.addEventListener('vite:preloadError', () => window.location.reload());
+
 function Loading() {
   return (
     <p role="status" className="py-24 text-center text-muted">
