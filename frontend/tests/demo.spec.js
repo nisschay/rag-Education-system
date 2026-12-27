@@ -52,12 +52,14 @@ test('the chat survives a reload and can be cleared', async ({ page }) => {
 
 test('a tab from before a deploy reloads instead of going blank', async ({ page }) => {
   await page.goto('/courses');
-  await page.route('**/assets/Course-*.js', (route) => route.fulfill({ status: 404 }), { times: 1 });
-  const reloaded = page.waitForEvent('load');
+  const script = '**/assets/Course-*.js';
+  await page.route(script, (route) => route.fulfill({ status: 404 }));
+  const reloaded = page.waitForRequest((request) => request.isNavigationRequest());
 
   await page.getByRole('link', { name: 'Cell Biology' }).click();
 
   await reloaded;
+  await page.unroute(script);
   await expect(page.getByRole('heading', { name: 'Ask about your files' })).toBeVisible();
 });
 
