@@ -1,48 +1,16 @@
-# Dependencies
 node_modules/
-__pycache__/
-*.pyc
-
-# Environment files - NEVER commit these!
-.env
-.env.local
-.env.production
-.env*.local
-backend/.env
-frontend/.env
-!.env.example
-!.env.production.example
-
-# Build outputs
 dist/
-build/
-*.egg-info/
+test-results/
+playwright-report/
 
-# IDE
-.vscode/
-.idea/
-
-# Logs
-logs/
-*.log
-
-# Database
-*.db
-*.sqlite
-
-# Uploads
-uploads/
-
-# ChromaDB
-chroma_db/
-
-# Process IDs
-.pids/
-
-# OS files
-.DS_Store
-Thumbs.db
-
-# Python virtual environment
-venv/
+__pycache__/
+.pytest_cache/
 .venv/
+venv/
+*.db
+
+.env
+.env.*
+!.env.example
+
+.DS_Store

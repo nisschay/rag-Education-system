@@ -1,148 +1,89 @@
 # RAG Education System
 
-Upload your course files and study with a tutor that answers from them.
+Upload your course files and study with a tutor that answers from them and shows its sources.
 
-The hosted demo is paused. You can [run it locally](#run-it-locally) with one command.
+**[Try the demo](https://rag-education-system.vercel.app/demo)** (sample files, no account needed)
 
-![Sign-in page of the RAG Education System](assets/image.png)
+[![A chat about cell biology, with a table and numbered sources](docs/chat.png)](https://rag-education-system.vercel.app/demo)
+
+The demo runs in your browser. Its suggested questions have prepared answers, and anything else you ask searches the sample files. The AI tutor needs the API, which is not hosted at the moment. You can [run it yourself](#run-it-locally).
 
 ## What it does
 
-- Keeps a separate knowledge base for each course
-- Reads PDF, DOCX and PPTX files, up to 10 files at a time and 15 MB each
-- Streams answers as they are written, with formulas rendered properly
-- Falls back to general knowledge when your files do not cover the question
-- Signs you in with Google or with an email and password
+- Reads PDF, DOCX and PPTX files, and says why when it cannot
+- Cites the page or slide behind each fact, and opens the passage when you select it
+- Says so when your files do not cover the question
+- Streams answers with tables and formulas, and understands follow-up questions
+- Keeps each course separate
 
 ## How it works
 
-1. Files are read in memory and split into 1,000-word chunks that overlap by 200 words.
-2. Each chunk is embedded with Gemini and stored in ChromaDB under its course.
-3. A question is embedded the same way, and the 10 closest chunks go to Gemini with the recent conversation.
-4. Repeated embeddings come from an in-memory cache, and rate-limited calls are retried.
+1. The text of each page or slide is split into chunks of 350 words that overlap by 60.
+2. Gemini turns every chunk into a vector, which is stored next to its text.
+3. A question is turned into a vector too, together with the question before it, so "explain that more simply" finds the right passages.
+4. The six closest chunks go to Gemini as numbered passages. The numbers it cites are matched back to files and pages.
 
 | Part | Built with |
 |---|---|
-| Web app | React 18, Vite, Tailwind CSS, React Query |
+| Web app | React, Vite, Tailwind CSS |
 | API | FastAPI, SQLAlchemy |
-| Data | PostgreSQL or SQLite, ChromaDB |
+| Data | PostgreSQL or SQLite |
 | AI | Google Gemini |
+
+Some choices worth knowing:
+
+- **There is no vector database.** A course has at most a few thousand chunks, so comparing against all of them takes milliseconds, is exact, and leaves one thing to host and back up.
+- **Every course route goes through one ownership check,** so nobody can reach another person's files.
+- **Uploaded files are not kept,** only their text.
+- **Each account has a daily question limit,** because every question uses API quota.
 
 ## Run it locally
 
-You need Python 3.12, Node.js 18+ and a [Gemini API key](https://aistudio.google.com/app/apikey).
+You need a [Gemini API key](https://aistudio.google.com/app/apikey). With Docker:
 
 ```bash
 git clone https://github.com/nisschay/rag-Education-system.git
 cd rag-Education-system
-cp backend/.env.example backend/.env    # then add your GEMINI_API_KEY
-./start.sh
+GEMINI_API_KEY=your-key docker compose up --build
 ```
 
-The web app runs on http://localhost:5173 and the API on http://localhost:8000.
+Then open http://localhost:8080.
 
-With Docker:
+Without Docker, you need Python 3.12+ and Node.js 22+:
 
 ```bash
-export GEMINI_API_KEY=your-key
-export SECRET_KEY=$(openssl rand -hex 32)
-docker-compose up --build
+# API, on http://localhost:8000
+cd backend
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env            # then add your GEMINI_API_KEY
+uvicorn app.main:app --reload
+
+# Web app, on http://localhost:5173 (in a second terminal)
+cd frontend
+npm install
+npm run dev
 ```
 
 ## Tests
 
 ```bash
-cd backend
-pip install -r requirements.txt pytest httpx
-pytest -q
+cd backend && pip install -r requirements-dev.txt && pytest -q
+cd frontend && npm run build && npm test    # needs Chrome
 ```
 
-<details>
-<summary><b>Deploy for free with Supabase, Render and Vercel</b></summary>
+The API tests use a stand-in for Gemini. Set `TEST_DATABASE_URL` to run them on an empty PostgreSQL database instead of SQLite, because they drop and recreate the tables.
 
-### Step 1: Supabase (PostgreSQL Database)
+## Deploy
 
-1. Create account at [supabase.com](https://supabase.com)
-2. Create new project (save the password!)
-3. Go to **Settings > Database > Connection string (URI)**
-4. Copy the connection string
+1. **Database:** create a PostgreSQL database, for example on [Neon](https://neon.com).
+2. **API:** run `backend/` anywhere that takes a Dockerfile. It is ready to be a [Hugging Face Space](https://huggingface.co/docs/hub/spaces-sdks-docker). Set the values from [`backend/.env.example`](backend/.env.example) as secrets.
+3. **Web app:** import the repository in Vercel with `frontend` as the root directory, and set `VITE_API_URL` to the address of the API.
 
-### Step 2: Render (Backend API)
+## Known limits
 
-1. Create account at [render.com](https://render.com)
-2. **New > Web Service > Connect GitHub repo**
-3. Configure:
-   - **Root Directory**: `backend`
-   - **Build Command**: `pip install -r requirements.txt`
-   - **Start Command**: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-4. Add **Environment Variables**:
-
-| Key | Value |
-|-----|-------|
-| `DATABASE_URL` | Your Supabase connection string |
-| `GEMINI_API_KEY` | Your Gemini API key |
-| `SECRET_KEY` | Generate: `openssl rand -hex 32` |
-| `GOOGLE_CLIENT_ID` | Your Google OAuth Client ID |
-| `CORS_ORIGINS_STR` | `https://your-app.vercel.app` |
-| `ENVIRONMENT` | `production` |
-
-### Step 3: Vercel (Frontend)
-
-1. Create account at [vercel.com](https://vercel.com)
-2. **Import GitHub repo**
-3. Configure:
-   - **Framework**: Vite
-   - **Root Directory**: `frontend`
-4. Add **Environment Variables**:
-
-| Key | Value |
-|-----|-------|
-| `VITE_API_URL` | `https://your-backend.onrender.com` |
-| `VITE_GOOGLE_CLIENT_ID` | Your Google OAuth Client ID |
-
-### Step 4: Google OAuth Setup
-
-1. Go to [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
-2. Create **OAuth 2.0 Client ID**
-3. Add to **Authorized JavaScript origins**:
-   - `http://localhost:5173`
-   - `https://your-app.vercel.app`
-
-</details>
-
-<details>
-<summary><b>API endpoints</b></summary>
-
-### Authentication
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/auth/register` | Register new user |
-| POST | `/api/auth/login` | Login with email/password |
-| POST | `/api/auth/google` | Login with Google OAuth |
-
-### Courses
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/courses/` | Get all courses |
-| POST | `/api/courses/` | Create a course |
-| DELETE | `/api/courses/{id}` | Delete a course |
-| POST | `/api/courses/{id}/upload` | Upload PDF documents |
-| GET | `/api/courses/{id}/documents` | Get course documents |
-
-### Chat
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/chat/session` | Create a new chat session |
-| POST | `/api/chat/message` | Send message, get AI response |
-| GET | `/api/chat/sessions` | Get chat sessions |
-| GET | `/api/chat/sessions/{id}/messages` | Get messages |
-
-### Processing Status
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/processing/{course_id}/status` | Get document processing status for a course |
-
-</details>
+- Scanned pages have no text to read. Run text recognition (OCR) on them first.
+- There is no password reset, and email addresses are not verified.
 
 ## License
 
