@@ -1,55 +1,36 @@
-from sqlalchemy import create_engine, inspect, text
+import re
+
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
-from app.models.schemas import Base
-import os
 
-# Get DATABASE_URL from environment (Render sets this directly)
-# Don't use load_dotenv() in production - it can cause issues
-DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///./education.db")
+from app.config import settings
+from app.models import Base
 
-# Handle Render's postgres:// vs postgresql:// URL format
-if DATABASE_URL.startswith("postgres://"):
-    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+# Hosts hand out postgres:// or postgresql://. Naming the driver keeps SQLAlchemy from picking
+# one that is not installed.
+url = re.sub(r"^postgres(ql)?://", "postgresql+psycopg2://", settings.DATABASE_URL)
+is_sqlite = url.startswith("sqlite")
 
 engine = create_engine(
-    DATABASE_URL, 
-    connect_args={"check_same_thread": False} if "sqlite" in DATABASE_URL else {
-        "connect_timeout": 10,
-        "options": "-c statement_timeout=30000"
-    },
-    pool_pre_ping=True,  # Helps with connection reliability
-    pool_recycle=300,    # Recycle connections every 5 minutes
-    pool_size=5,
-    max_overflow=10,
-    pool_timeout=30,
+    url,
+    pool_pre_ping=True,
+    connect_args={"check_same_thread": False} if is_sqlite else {"connect_timeout": 10},
 )
 
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+if is_sqlite:
 
-def init_db():
-    Base.metadata.create_all(bind=engine)
-    _ensure_user_password_column()
+    @event.listens_for(engine, "connect")
+    def _enforce_foreign_keys(connection, _record):
+        connection.execute("PRAGMA foreign_keys=ON")
+
+
+SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+
+
+def init_db() -> None:
+    Base.metadata.create_all(engine)
+
 
 def get_db():
-    db = SessionLocal()
-    try:
+    with SessionLocal() as db:
         yield db
-    finally:
-        db.close()
-
-
-def _ensure_user_password_column():
-    """Add password_hash to users table if missing (for existing DBs)."""
-    try:
-        inspector = inspect(engine)
-        if "users" not in inspector.get_table_names():
-            return
-        columns = [col["name"] for col in inspector.get_columns("users")]
-        if "password_hash" in columns:
-            return
-
-        with engine.connect() as conn:
-            conn.execute(text("ALTER TABLE users ADD COLUMN password_hash VARCHAR"))
-            conn.commit()
-    except Exception as e:
-        print(f"Warning: Could not ensure password column: {e}")
