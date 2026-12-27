@@ -50,6 +50,19 @@ test('the chat survives a reload and can be cleared', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Ask about your files' })).toBeVisible();
 });
 
+test('a tab from before a deploy reloads instead of going blank', async ({ page }) => {
+  await page.goto('/courses');
+  const script = '**/assets/Course-*.js';
+  await page.route(script, (route) => route.fulfill({ status: 404 }));
+  const reloaded = page.waitForRequest((request) => request.isNavigationRequest());
+
+  await page.getByRole('link', { name: 'Cell Biology' }).click();
+
+  await reloaded;
+  await page.unroute(script);
+  await expect(page.getByRole('heading', { name: 'Ask about your files' })).toBeVisible();
+});
+
 test('no page is wider than the screen', async ({ page }) => {
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   expect(await overflow()).toBeLessThanOrEqual(0);
