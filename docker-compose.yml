@@ -25,7 +25,7 @@ services:
     environment:
       - GEMINI_API_KEY=${GEMINI_API_KEY}
       - DATABASE_URL=sqlite:///./storage/education.db
-      - SECRET_KEY=${SECRET_KEY:-default-secret-change-in-production}
+      - SECRET_KEY=${SECRET_KEY:?set SECRET_KEY, for example with openssl rand -hex 32}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
       - CORS_ORIGINS_STR=http://localhost,http://localhost:5173
       - UPLOAD_DIR=./uploads

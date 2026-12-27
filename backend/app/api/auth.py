@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+from app.core.config import settings
 from app.database import get_db
 from app.models.schemas import User
 
@@ -19,8 +20,6 @@ logger = logging.getLogger("rag_education.auth")
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
-# Get settings from environment directly for reliability
-SECRET_KEY = os.environ.get("SECRET_KEY", "change-this-in-production")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 10080  # 7 days
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
@@ -46,7 +45,7 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     to_encode = data.copy()
     expire = datetime.utcnow() + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
     to_encode.update({"exp": expire})
-    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=ALGORITHM)
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -78,11 +77,12 @@ async def login(request: LoginRequest, db: Session = Depends(get_db)):
                 if user.password_hash and verify_password(request.password, user.password_hash):
                     logger.info(f"Password login successful for: {request.email}")
                 elif not user.password_hash:
-                    # User exists but no password set (e.g., Google auth user)
-                    # Set password for first time
-                    user.password_hash = hash_password(request.password)
-                    db.commit()
-                    logger.info(f"Password set for existing user: {request.email}")
+                    # The account was created with Google. Setting a password here would
+                    # hand it to anyone who knows the email address.
+                    raise HTTPException(
+                        status_code=status.HTTP_401_UNAUTHORIZED,
+                        detail="Sign in with Google for this account"
+                    )
                 else:
                     logger.warning(f"Invalid password for: {request.email}")
                     raise HTTPException(

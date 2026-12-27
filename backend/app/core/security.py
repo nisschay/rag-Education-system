@@ -55,24 +55,12 @@ async def get_current_user(
     db: Session = Depends(get_db)
 ) -> User:
     """Get current user from JWT token"""
-    token = credentials.credentials
-    
-    # Support both legacy tokens and JWT
-    if token.startswith("user_"):
-        # Legacy token format: user_{id}_{random}
-        try:
-            parts = token.split("_")
-            user_id = int(parts[1])
-        except (IndexError, ValueError):
-            raise HTTPException(status_code=401, detail="Invalid token format")
-    else:
-        # JWT token
-        payload = decode_token(token)
-        user_id = payload.get("sub")
-        if not user_id:
-            raise HTTPException(status_code=401, detail="Invalid token payload")
-        user_id = int(user_id)
-    
+    payload = decode_token(credentials.credentials)
+    try:
+        user_id = int(payload["sub"])
+    except (KeyError, TypeError, ValueError):
+        raise HTTPException(status_code=401, detail="Invalid token payload")
+
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=401, detail="User not found")

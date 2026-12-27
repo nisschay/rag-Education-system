@@ -2,6 +2,9 @@
 from pydantic_settings import BaseSettings
 from typing import List
 import os
+import secrets
+
+from pydantic import Field
 
 
 class Settings(BaseSettings):
@@ -12,13 +15,12 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     
     # Database - Use environment variable directly
-    DATABASE_URL: str = os.environ.get(
-        "DATABASE_URL", 
-        "postgresql://rag_user:rag_secure_pwd_2026@localhost:5432/rag_education"
-    )
+    DATABASE_URL: str = os.environ.get("DATABASE_URL", "sqlite:///./education.db")
     
     # Security
-    SECRET_KEY: str = os.environ.get("SECRET_KEY", "change-this-in-production")
+    # Without SECRET_KEY every start gets its own random key, so tokens can never be forged
+    # from a default in this repository. Set it to keep people signed in across restarts.
+    SECRET_KEY: str = Field(default_factory=lambda: secrets.token_hex(32), min_length=1)
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 10080  # 7 days
     

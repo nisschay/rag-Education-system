@@ -1,137 +1,76 @@
-# 📚 RAG Education System
+# RAG Education System
 
-An AI-powered learning platform that lets you upload study materials and chat with an intelligent tutor that understands your content. Built with **Gemini 2.5 Flash** and RAG (Retrieval-Augmented Generation) technology.
+Upload your course files and study with a tutor that answers from them.
 
-![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Python](https://img.shields.io/badge/python-3.12-green.svg)
-![React](https://img.shields.io/badge/react-18-blue.svg)
+The hosted demo is paused. You can [run it locally](#run-it-locally) with one command.
 
-## ✨ Features
+![Sign-in page of the RAG Education System](assets/image.png)
 
-- 🔐 **Authentication** - Email/password + Google OAuth sign-in
-- 📚 **Course Management** - Create and organize multiple courses
-- 📄 **Multi-Format Upload** - Upload PDFs, DOCX, and PPTX files (up to 100MB total per course) with automatic processing
-- 🤖 **AI-Powered Chat** - Ask questions and get accurate answers from your materials
-- 🧠 **Smart Fallback** - When content isn't in your docs, the AI uses general knowledge
-- 📐 **Math Support** - LaTeX/KaTeX rendering for mathematical formulas (λ, π, etc.)
-- 🌙 **Dark Mode** - Beautiful dark-themed UI
-- 📊 **Processing Status** - Track document upload and processing status in real-time
-- ⚡ **Streaming Responses** - Real-time AI responses for interactive conversation
-- 🔒 **Production Ready** - JWT auth, rate limiting, PostgreSQL support
+## What it does
 
-## 🛠️ Tech Stack
+- Keeps a separate knowledge base for each course
+- Reads PDF, DOCX and PPTX files, up to 10 files at a time and 15 MB each
+- Streams answers as they are written, with formulas rendered properly
+- Falls back to general knowledge when your files do not cover the question
+- Signs you in with Google or with an email and password
 
-| Layer | Technology |
-|-------|------------|
-| **Frontend** | React 18, Vite, TailwindCSS, React Query, React Router |
-| **Backend** | FastAPI, SQLAlchemy, Pydantic |
-| **Database** | PostgreSQL (production) / SQLite (development) |
-| **Vector Store** | ChromaDB with Gemini embeddings |
-| **AI** | Google Gemini 2.5 Flash |
-| **Auth** | JWT tokens, bcrypt, Google OAuth 2.0 |
+## How it works
 
-## 🚀 Quick Start
+1. Files are read in memory and split into 1,000-word chunks that overlap by 200 words.
+2. Each chunk is embedded with Gemini and stored in ChromaDB under its course.
+3. A question is embedded the same way, and the 10 closest chunks go to Gemini with the recent conversation.
+4. Repeated embeddings come from an in-memory cache, and rate-limited calls are retried.
 
-### Prerequisites
+| Part | Built with |
+|---|---|
+| Web app | React 18, Vite, Tailwind CSS, React Query |
+| API | FastAPI, SQLAlchemy |
+| Data | PostgreSQL or SQLite, ChromaDB |
+| AI | Google Gemini |
 
-- Python 3.12+
-- Node.js 18+
-- PostgreSQL 16 (optional, for production)
-- [Gemini API Key](https://aistudio.google.com/app/apikey)
+## Run it locally
 
-### Option 1: Local Development (Recommended)
+You need Python 3.12, Node.js 18+ and a [Gemini API key](https://aistudio.google.com/app/apikey).
 
 ```bash
-# Clone the repository
-git clone https://github.com/yourusername/rag-education-system.git
-cd rag-education-system
-
-# Configure environment
-cp backend/.env.example backend/.env
-# Edit backend/.env and add your GEMINI_API_KEY
-
-# Start everything with one command
+git clone https://github.com/nisschay/rag-Education-system.git
+cd rag-Education-system
+cp backend/.env.example backend/.env    # then add your GEMINI_API_KEY
 ./start.sh
 ```
 
-- Frontend: http://localhost:5173
-- Backend API: http://localhost:8000
-- API Docs: http://localhost:8000/docs
+The web app runs on http://localhost:5173 and the API on http://localhost:8000.
 
-### Option 2: Docker
+With Docker:
 
 ```bash
-# Set your Gemini API key
-export GEMINI_API_KEY=your_key_here
-
-# Run with Docker Compose
+export GEMINI_API_KEY=your-key
+export SECRET_KEY=$(openssl rand -hex 32)
 docker-compose up --build
 ```
 
-- Frontend: http://localhost (port 80)
-- Backend: http://localhost:8000
+## Tests
 
-## 🐳 Docker Explained
-
-Docker packages your application into containers - isolated environments that include everything needed to run your code. This ensures "it works on my machine" becomes "it works everywhere."
-
-### Backend Dockerfile (`backend/Dockerfile`)
-```dockerfile
-FROM python:3.12-slim        # Start with lightweight Python image
-WORKDIR /app                  # Set /app as working directory
-COPY requirements.txt .       # Copy dependencies file first
-RUN pip install ...           # Install Python packages
-COPY . .                      # Copy all application code
-CMD ["uvicorn", ...]          # Command to start FastAPI server on port 8000
+```bash
+cd backend
+pip install -r requirements.txt pytest httpx
+pytest -q
 ```
 
-**What it does**: Creates a container with Python, installs your dependencies, copies your code, and runs the FastAPI server.
-
-### Frontend Dockerfile (`frontend/Dockerfile`)
-```dockerfile
-# Stage 1: Build the React app
-FROM node:18-alpine AS build  # Node.js to build the app
-RUN npm install               # Install npm packages
-RUN npm run build             # Build static HTML/CSS/JS files
-
-# Stage 2: Serve with Nginx
-FROM nginx:alpine             # Lightweight web server
-COPY --from=build /app/dist   # Copy built files from stage 1
-CMD ["nginx", ...]            # Serve static files on port 80
-```
-
-**What it does**: Uses a "multi-stage build" - first builds your React app, then copies only the built files to a tiny Nginx server. This makes the final image much smaller (~20MB vs ~1GB).
-
-### docker-compose.yml
-```yaml
-services:
-  backend:   # FastAPI on port 8000
-  frontend:  # Nginx on port 80
-```
-
-**What it does**: Orchestrates both containers, sets up networking between them, and manages environment variables and data volumes.
-
-## ☁️ Production Deployment (Free)
-
-### Recommended Stack
-
-| Service | Platform | Cost |
-|---------|----------|------|
-| Frontend | Vercel | Free |
-| Backend | Render | Free (750h/mo) |
-| Database | Supabase | Free (500MB) |
+<details>
+<summary><b>Deploy for free with Supabase, Render and Vercel</b></summary>
 
 ### Step 1: Supabase (PostgreSQL Database)
 
 1. Create account at [supabase.com](https://supabase.com)
 2. Create new project (save the password!)
-3. Go to **Settings → Database → Connection string (URI)**
+3. Go to **Settings > Database > Connection string (URI)**
 4. Copy the connection string
 
 ### Step 2: Render (Backend API)
 
 1. Create account at [render.com](https://render.com)
-2. **New → Web Service → Connect GitHub repo**
+2. **New > Web Service > Connect GitHub repo**
 3. Configure:
    - **Root Directory**: `backend`
    - **Build Command**: `pip install -r requirements.txt`
@@ -169,35 +108,10 @@ services:
    - `http://localhost:5173`
    - `https://your-app.vercel.app`
 
-## 📁 Project Structure
+</details>
 
-```
-rag-education-system/
-├── backend/
-│   ├── app/
-│   │   ├── api/           # API routes (auth, courses, chat)
-│   │   ├── core/          # Config, security, JWT
-│   │   ├── models/        # SQLAlchemy database models
-│   │   ├── services/      # Business logic (RAG, vectors, Gemini)
-│   │   └── utils/         # Logging utilities
-│   ├── requirements.txt   # Python dependencies
-│   ├── Dockerfile         # Container build instructions
-│   └── .env              # Environment variables
-├── frontend/
-│   ├── src/
-│   │   ├── components/    # Reusable UI components
-│   │   ├── pages/         # Route pages (Login, Dashboard, Chat)
-│   │   ├── services/      # API client (axios)
-│   │   └── lib/           # Utilities
-│   ├── package.json       # Node dependencies
-│   └── Dockerfile         # Container build instructions
-├── docker-compose.yml     # Multi-container orchestration
-├── render.yaml            # Render deployment config
-├── start.sh              # Dev start script
-└── stop.sh               # Dev stop script
-```
-
-## 🔌 API Endpoints
+<details>
+<summary><b>API endpoints</b></summary>
 
 ### Authentication
 | Method | Endpoint | Description |
@@ -228,93 +142,8 @@ rag-education-system/
 |--------|----------|-------------|
 | GET | `/api/processing/{course_id}/status` | Get document processing status for a course |
 
-## 🔧 Environment Variables
+</details>
 
-### Backend (.env)
-```env
-# Required
-GEMINI_API_KEY=your-gemini-api-key
-DATABASE_URL=postgresql://user:pass@host:5432/dbname
-SECRET_KEY=your-256-bit-secret-key
+## License
 
-# Optional
-GOOGLE_CLIENT_ID=your-google-oauth-client-id
-CORS_ORIGINS_STR=http://localhost:5173,https://your-app.vercel.app
-ENVIRONMENT=development  # or production
-DEBUG=true
-```
-
-### Frontend (.env)
-```env
-VITE_API_URL=http://localhost:8000
-VITE_GOOGLE_CLIENT_ID=your-google-oauth-client-id
-```
-
-
-## 📖 Usage
-
-1. **Sign Up/Login**: Create account with email or Google
-2. **Create Course**: Click "New Course" and add a name/description  
-3. **Upload PDFs**: Click on a course, then upload your study materials
-4. **Chat**: Ask questions about your documents - the AI will answer based on your content
-
-## 📝 License
-
-MIT License - see [LICENSE](LICENSE) for details.
-
----
-
-Built with ❤️ using Gemini 2.5 Flash & RAG Technology
-
----
-
-## 🔄 Recent Updates & Improvements
-
-### v2.0.0 - RAG System Enhancement (Feb 2026)
-
-#### 🚀 Backend Improvements
-
-**Gemini Service Enhancements**
-- ✅ **Rate Limiting & Retry Logic** - Automatic retry mechanism for API rate limits with exponential backoff
-- ✅ **Embedding Cache** - LRU cache (1000 items) for embedding responses to reduce API calls
-- ✅ **Streaming Support** - New streaming text generation endpoint for real-time responses
-- ✅ **Robust Error Handling** - Dedicated `RateLimitError` class with configurable retry delays
-
-**RAG Service Updates**
-- ✅ **Simplified Semantic Search** - Optimized retrieval with 10-result limit for focused responses
-- ✅ **Session Context Management** - Improved tracking of conversation history and context
-- ✅ **Better Logging** - Comprehensive debug logging for debugging retrieval and response generation
-
-**Document Processing Enhancements**
-- ✅ **Multi-Format Support** - Added support for PDF, DOCX, and PPTX documents
-- ✅ **Smart Semantic Chunking** - 1000-word chunks with 200-word overlap for better context preservation
-- ✅ **Metadata Tracking** - Enhanced chunk metadata with page numbers and chunk indices
-- ✅ **Memory-Efficient Processing** - In-memory file handling without persisting to disk
-
-**Chat API Improvements**
-- ✅ **Session Management** - New session creation and retrieval endpoints
-- ✅ **Streaming Responses** - Real-time chat response streaming for better UX
-- ✅ **User Isolation** - Secured endpoints with user authentication and course ownership validation
-- ✅ **Background Processing** - Processing status endpoint for tracking document uploads
-
-#### 🎨 Frontend & API Updates
-- ✅ **Processing Status API** - `/api/processing/{course_id}/status` endpoint for document upload tracking
-- ✅ **Enhanced Chat Sessions** - Support for multiple teaching modes and session contexts
-- ✅ **Better Error Messages** - User-friendly error handling with rate limit notifications
-
-#### 📊 Performance Metrics
-- Response time: ~2-5 seconds (depending on context size)
-- Embedding cache hit rate: ~40-60% with typical usage
-- Support for documents up to 100MB (combined)
-- Handles 500+ documents per course efficiently
-
-#### 🔒 Security & Reliability
-- Improved error handling and logging throughout the stack
-- Rate limit protection to prevent API quota exhaustion
-- User permission validation on all protected endpoints
-- Secure session management with context isolation
-
-#### 📝 Testing & Documentation
-- Comprehensive logging configuration for debugging
-- API endpoint documentation with usage examples
-- Error handling guides for common issues
+[MIT](LICENSE)
